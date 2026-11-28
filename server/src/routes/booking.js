@@ -291,12 +291,22 @@ router.post('/booking', async (req, res) => {
       });
     }
 
-    // 4. Unknown / gibberish
+    // 4. Unknown / gibberish (or Brave without GROQ_API_KEY)
     if (analysis.intent === 'unknown') {
+      const noSttInZeroKeyMode =
+        (!transcript || !transcript.trim()) &&
+        audioPayload &&
+        !process.env.GROQ_API_KEY &&
+        !process.env.WISPR_FLOW_API_KEY;
+
+      const msg = noSttInZeroKeyMode
+        ? 'Audio was recorded, but live transcription requires Chrome/Edge or a GROQ_API_KEY in server/.env. You can also type or tap a demo prompt below.'
+        : analysis.conversational_reply || UNKNOWN_PROMPTS[promptLang];
+
       return res.status(200).json({
         status: 'incomplete',
         intent: 'unknown',
-        auto_listen: true,
+        auto_listen: !noSttInZeroKeyMode,
         engine: analysis.provider,
         transcript: analysis.raw_transcript,
         missing: ['equipment_type'],
@@ -306,7 +316,7 @@ router.post('/booking', async (req, res) => {
           location: analysis.location,
           acres: analysis.acres
         },
-        tts_message: analysis.conversational_reply || UNKNOWN_PROMPTS[promptLang]
+        tts_message: msg
       });
     }
 
