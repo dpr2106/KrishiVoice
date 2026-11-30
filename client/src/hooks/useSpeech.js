@@ -168,14 +168,21 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
             const dataArray = new Uint8Array(analyser.frequencyBinCount);
             let heardSpeech = false;
             let lastSpeechAt = Date.now();
+            const startedAt = Date.now();
 
             vadIntervalRef.current = setInterval(() => {
               analyser.getByteFrequencyData(dataArray);
               const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
-              if (avg > 12) {
+              if (avg > 4) {
                 heardSpeech = true;
                 lastSpeechAt = Date.now();
-              } else if (heardSpeech && Date.now() - lastSpeechAt > 1800) {
+              } else if (heardSpeech && Date.now() - lastSpeechAt > 1600) {
+                clearTimers();
+                if (onAutoSilenceRef.current) {
+                  onAutoSilenceRef.current();
+                }
+              } else if (!heardSpeech && Date.now() - startedAt > 6500) {
+                // Safety fallback: auto-submit after 6.5s even on ultra-quiet laptop mics
                 clearTimers();
                 if (onAutoSilenceRef.current) {
                   onAutoSilenceRef.current();
@@ -261,20 +268,37 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
         if (onEnd) onEnd();
         return;
       }
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        if (onEnd) onEnd();
+      };
+
       try {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = LANG_CODES[language] || 'en-IN';
-        utterance.rate = 0.92;
+        utterance.rate = 0.95;
         utterance.pitch = 1.0;
+
         if (onEnd) {
-          utterance.onend = () => onEnd();
-          utterance.onerror = () => onEnd();
+          // Guard timeout in case browser speechSynthesis never fires onend
+          const fallbackMs = Math.min(12000, Math.max(2500, text.length * 75));
+          const guard = setTimeout(done, fallbackMs);
+          utterance.onend = () => {
+            clearTimeout(guard);
+            done();
+          };
+          utterance.onerror = () => {
+            clearTimeout(guard);
+            done();
+          };
         }
         window.speechSynthesis.speak(utterance);
       } catch (err) {
         console.warn('TTS error:', err);
-        if (onEnd) onEnd();
+        done();
       }
     },
     [language]

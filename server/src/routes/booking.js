@@ -375,6 +375,16 @@ router.post('/booking', async (req, res) => {
       });
     }
 
+    // If farmer is replying to a follow-up and gave duration (hours/minutes) or specification,
+    // default timeframe to "today" so they aren't stuck in a loop asking "when" again!
+    if (
+      !analysis.timeframe &&
+      context &&
+      (analysis.duration_minutes || analysis.duration_hours || analysis.specification)
+    ) {
+      analysis.timeframe = 'today';
+    }
+
     // If timeframe is not yet stated, let the AI speak its tailored follow-up (asking minutes/hours, spec, and timing)
     if (!analysis.timeframe) {
       const { cheapest, sellers_analyzed, prescribed_hours, prescribed_minutes, estimated_cost } = deal;
