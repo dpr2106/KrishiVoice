@@ -29,12 +29,14 @@ async function transcribeAudioWithGroq(audioPayload) {
     if (buffer.length < 400) return null;
 
     const formData = new FormData();
-    const blob = new Blob([buffer], { type: audioPayload.mimeType || 'audio/webm' });
-    formData.append('file', blob, 'voice.webm');
+    const cleanMime = (audioPayload.mimeType || 'audio/webm').split(';')[0];
+    const ext = cleanMime.includes('mp4') ? 'mp4' : cleanMime.includes('ogg') ? 'ogg' : 'webm';
+    const blob = new Blob([buffer], { type: cleanMime });
+    formData.append('file', blob, `voice.${ext}`);
     formData.append('model', 'whisper-large-v3-turbo');
     formData.append(
       'prompt',
-      'Elderly Indian farmer speaking Hindi, Telugu, or English about tractor, cultivator, trolley, rotavator, harvester, sprayer, paddy, wheat, acres, minutes, hours.'
+      'Indian farmer speaking Hindi, Telugu, or English about tractor, cultivator, harvester, trolley, hours, minutes, acres, wheat, paddy.'
     );
 
     const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
@@ -50,7 +52,13 @@ async function transcribeAudioWithGroq(audioPayload) {
     }
 
     const data = await response.json();
-    return data?.text?.trim() || null;
+    const text = (data?.text || '').trim();
+    // Filter out common Whisper silence hallucinations
+    const silenceNoise = new Set(['thank you.', 'thank you', 'thanks for watching.', 'you', '.', '...']);
+    if (!text || silenceNoise.has(text.toLowerCase())) {
+      return null;
+    }
+    return text;
   } catch (err) {
     console.warn('Groq Whisper transcription fallback:', err.message);
     return null;

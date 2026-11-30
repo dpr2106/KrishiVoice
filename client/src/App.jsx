@@ -76,6 +76,7 @@ export default function App() {
   const [confirmedData, setConfirmedData] = useState(null);
   const [infoMessage, setInfoMessage] = useState('');
   const [recoveryMessage, setRecoveryMessage] = useState('');
+  const [heardTranscript, setHeardTranscript] = useState('');
   const [dealAnalysis, setDealAnalysis] = useState(null);
   const [partialContext, setPartialContext] = useState(null);
   const [manualText, setManualText] = useState('');
@@ -262,17 +263,10 @@ export default function App() {
         } else if (res.status === 'incomplete') {
           setPartialContext(res.extracted);
           setDealAnalysis(res.deal_analysis || null);
+          setHeardTranscript(res.transcript || '');
           setRecoveryMessage(res.tts_message);
           setUiState('ERROR_RECOVERY');
-          speak(res.tts_message, {
-            onEnd: () => {
-              if (res.auto_listen && isSupported) {
-                startListening().then((ok) => {
-                  if (ok) setUiState('LISTENING');
-                });
-              }
-            }
-          });
+          speak(res.tts_message);
         } else if (res.status === 'no_provider') {
           setPartialContext(null);
           setRecoveryMessage(res.tts_message);
@@ -329,6 +323,7 @@ export default function App() {
     setUiState('IDLE');
     setConfirmedData(null);
     setDealAnalysis(null);
+    setHeardTranscript('');
     setInfoMessage('');
     setRecoveryMessage('');
     setPartialContext(null);
@@ -460,7 +455,7 @@ export default function App() {
                     </span>
                   )}
                   <p className="text-sm text-gray-700 mt-1.5 italic max-w-xs bg-white px-3 py-1 rounded-full shadow-xs">
-                    {liveTranscript ? `"${liveTranscript}"` : 'Tap mic again when finished'}
+                    {liveTranscript ? `"${liveTranscript}"` : 'Speak clearly, then tap mic to send'}
                   </p>
                 </>
               )}
@@ -507,6 +502,11 @@ export default function App() {
                   <div className="flex items-start gap-2.5">
                     <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     <div className="flex-1">
+                      {heardTranscript && (
+                        <p className="text-[11px] text-gray-500 italic mb-1">
+                          Heard: “{heardTranscript}”
+                        </p>
+                      )}
                       <p className="text-sm font-semibold text-amber-900">{recoveryMessage}</p>
                       {partialContext && (
                         <div className="flex flex-wrap gap-1.5 mt-2">

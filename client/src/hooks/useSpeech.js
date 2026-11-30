@@ -17,9 +17,7 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const audioStreamRef = useRef(null);
-  const audioCtxRef = useRef(null);
   const silenceTimerRef = useRef(null);
-  const vadIntervalRef = useRef(null);
   const onAutoSilenceRef = useRef(onAutoSilence);
 
   useEffect(() => {
@@ -31,10 +29,6 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
     }
-    if (vadIntervalRef.current) {
-      clearInterval(vadIntervalRef.current);
-      vadIntervalRef.current = null;
-    }
   }, []);
 
   useEffect(() => {
@@ -42,7 +36,6 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      // MediaRecorder + Groq Whisper still works in Brave/Firefox!
       setIsSupported(Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
       recognitionRef.current = null;
       return;
@@ -68,14 +61,14 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
       finalTranscriptRef.current = combined;
       setLiveTranscript(combined);
 
-      // Auto-silence detection via SpeechRecognition results
-      if (combined.length > 0) {
-        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      // Only auto-submit via silence when real words were recognized (never on noise)
+      if (combined.length > 2) {
+        clearTimers();
         silenceTimerRef.current = setTimeout(() => {
           if (onAutoSilenceRef.current) {
             onAutoSilenceRef.current();
           }
-        }, 1800);
+        }, 2400);
       }
     };
 
@@ -84,7 +77,6 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
     };
 
     recognition.onend = () => {
-      // Only mark stopped if MediaRecorder isn't actively recording
       if (!mediaRecorderRef.current || mediaRecorderRef.current.state === 'inactive') {
         clearTimers();
         setIsListening(false);
@@ -98,7 +90,7 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
       try {
         recognition.abort();
       } catch {
-        // ignore cleanup error
+        // ignore
       }
     };
   }, [language, clearTimers]);
@@ -108,10 +100,6 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
     if (audioStreamRef.current) {
       audioStreamRef.current.getTracks().forEach((t) => t.stop());
       audioStreamRef.current = null;
-    }
-    if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
-      audioCtxRef.current.close().catch(() => {});
-      audioCtxRef.current = null;
     }
     setNoiseFilterActive(false);
   }, [clearTimers]);
@@ -135,8 +123,16 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
         });
         audioStreamRef.current = stream;
 
-        // Record hardware noise-suppressed audio directly for Groq Whisper
-        const recorder = new MediaRecorder(stream);
+        const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+
+        const recorder = preferredMime
+          ? new MediaRecorder(stream, { mimeType: preferredMime })
+          : new MediaRecorder(stream);
+
         recorder.ondataavailable = (e) => {
           if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
         };
@@ -144,53 +140,6 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
         mediaRecorderRef.current = recorder;
         recorderStarted = true;
         setNoiseFilterActive(true);
-
-        // Web Audio AnalyserNode VAD (auto-stops after 1.8s silence in Brave/Firefox too!)
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) {
-          const ctx = new AudioContextClass();
-          if (ctx.state === 'suspended') {
-            await ctx.resume();
-          }
-          audioCtxRef.current = ctx;
-
-          const source = ctx.createMediaStreamSource(stream);
-          const highPass = ctx.createBiquadFilter();
-          highPass.type = 'highpass';
-          highPass.frequency.value = 120;
-
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 512;
-          source.connect(highPass);
-          highPass.connect(analyser);
-
-          if (!recognitionRef.current) {
-            const dataArray = new Uint8Array(analyser.frequencyBinCount);
-            let heardSpeech = false;
-            let lastSpeechAt = Date.now();
-            const startedAt = Date.now();
-
-            vadIntervalRef.current = setInterval(() => {
-              analyser.getByteFrequencyData(dataArray);
-              const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
-              if (avg > 4) {
-                heardSpeech = true;
-                lastSpeechAt = Date.now();
-              } else if (heardSpeech && Date.now() - lastSpeechAt > 1600) {
-                clearTimers();
-                if (onAutoSilenceRef.current) {
-                  onAutoSilenceRef.current();
-                }
-              } else if (!heardSpeech && Date.now() - startedAt > 6500) {
-                // Safety fallback: auto-submit after 6.5s even on ultra-quiet laptop mics
-                clearTimers();
-                if (onAutoSilenceRef.current) {
-                  onAutoSilenceRef.current();
-                }
-              }
-            }, 150);
-          }
-        }
       }
     } catch (err) {
       console.warn('Microphone capture error:', err.message);
@@ -223,7 +172,7 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
         try {
           recognitionRef.current.stop();
         } catch {
-          // ignore if already stopped
+          // ignore
         }
       }
       setIsListening(false);
@@ -238,12 +187,13 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
 
       const recorder = mediaRecorderRef.current;
       if (recorder && recorder.state !== 'inactive') {
+        const mimeType = recorder.mimeType || 'audio/webm';
         recorder.onstop = () => {
-          const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          const blob = new Blob(audioChunksRef.current, { type: mimeType });
           const reader = new FileReader();
           reader.onloadend = () => {
             finish({
-              mimeType: 'audio/webm',
+              mimeType,
               sizeBytes: blob.size,
               base64Data: typeof reader.result === 'string' ? reader.result : null
             });
@@ -252,6 +202,7 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
           reader.readAsDataURL(blob);
         };
         try {
+          recorder.requestData();
           recorder.stop();
         } catch {
           finish(null);
@@ -279,11 +230,10 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = LANG_CODES[language] || 'en-IN';
-        utterance.rate = 0.95;
+        utterance.rate = 0.96;
         utterance.pitch = 1.0;
 
         if (onEnd) {
-          // Guard timeout in case browser speechSynthesis never fires onend
           const fallbackMs = Math.min(12000, Math.max(2500, text.length * 75));
           const guard = setTimeout(done, fallbackMs);
           utterance.onend = () => {
