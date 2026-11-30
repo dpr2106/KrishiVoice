@@ -94,9 +94,9 @@ Classify intent into one of:
 Extract & merge with previous context:
 - equipment_type: string or null ("culti"/"cilti" -> "cultivator", "traktor" -> "tractor", "harwester" -> "harvester")
 - specification: string or null — any implement, attachment, HP, or job detail mentioned (e.g. "with trolley", "rotavator", "45 HP", "paddy ploughing", "wet field")
-- location: capitalized city/village name or null (automatically use autoLocation if available and none spoken)
+- location: capitalized city/village name or null. CRITICAL: If previousContext.location is null and the farmer just replied with a city, town, village, or locality name (even an unfamiliar Indian town like "Pothen", "Kukatpally", "Bhimavaram"), ALWAYS extract it as location! Also automatically use autoLocation if available and none spoken.
 - acres: number or null
-- crop: string or null
+- crop: string or null (normalize STT mishearings like "meat" in "2 acres meat" -> "wheat")
 - duration_minutes: integer or null (e.g. "30 minutes" -> 30, "1.5 hours" -> 90, "2 hours" -> 120)
 - duration_hours: number or null (duration_minutes / 60)
 - timeframe: string or null (only extract if farmer stated when: "today", "now", "tomorrow morning", "evening", etc.)
@@ -139,22 +139,27 @@ intent, equipment_type, specification, location, acres, crop, duration_minutes, 
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
       if (!jsonMatch) throw new Error('No JSON found in Groq response');
       const parsed = JSON.parse(jsonMatch[0]);
-      const mins = parsed.duration_minutes || previousContext?.duration_minutes || null;
+      const localFallback = analyzeTranscript(transcript, previousContext);
+      const mins = parsed.duration_minutes || previousContext?.duration_minutes || localFallback.duration_minutes || null;
       const hrs = parsed.duration_hours || (mins ? Number((mins / 60).toFixed(2)) : previousContext?.duration_hours || null);
+
+      const finalLocation =
+        parsed.location || previousContext?.location || localFallback.location || autoLocation || null;
+      const staleCityReply = !parsed.location && finalLocation;
 
       return {
         provider: 'groq_ai',
         intent: previousContext ? 'book_equipment' : parsed.intent || 'book_equipment',
         confidence: 0.96,
-        equipment_type: parsed.equipment_type || previousContext?.equipment_type || null,
+        equipment_type: parsed.equipment_type || previousContext?.equipment_type || localFallback.equipment_type || null,
         specification: parsed.specification || previousContext?.specification || null,
-        timeframe: parsed.timeframe || previousContext?.timeframe || null,
-        location: parsed.location || previousContext?.location || autoLocation || null,
-        acres: parsed.acres || previousContext?.acres || null,
-        crop: parsed.crop || previousContext?.crop || null,
+        timeframe: parsed.timeframe || previousContext?.timeframe || localFallback.timeframe || null,
+        location: finalLocation,
+        acres: parsed.acres || previousContext?.acres || localFallback.acres || null,
+        crop: parsed.crop || previousContext?.crop || localFallback.crop || null,
         duration_minutes: mins,
         duration_hours: hrs,
-        conversational_reply: parsed.ai_reply || null
+        conversational_reply: staleCityReply ? null : parsed.ai_reply || null
       };
     } catch (err) {
       console.warn('Groq fallback:', err.message);

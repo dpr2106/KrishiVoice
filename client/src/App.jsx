@@ -110,8 +110,21 @@ export default function App() {
     }
   }, []);
 
-  // Quietly detect GPS location on load (used as smart fallback if farmer omits village name)
+  // Quietly detect location on load: try fast IP-geo immediately, upgrade with GPS if granted
   useEffect(() => {
+    let gpsResolved = false;
+
+    // 1. Fast IP-based city fallback (works even if GPS is denied/slow)
+    fetch('https://get.geojs.io/v1/ip/geo.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!gpsResolved && data?.city) {
+          setAutoLocation(data.city);
+        }
+      })
+      .catch(() => {});
+
+    // 2. Precise browser GPS + Nominatim reverse geocode
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
@@ -127,14 +140,17 @@ export default function App() {
               data?.address?.village ||
               data?.address?.town ||
               data?.address?.city;
-            if (village) setAutoLocation(village);
+            if (village) {
+              gpsResolved = true;
+              setAutoLocation(village);
+            }
           }
         } catch {
-          // Ignore reverse geocode failures
+          // Keep IP-geo city
         }
       },
       () => {
-        // User denied GPS — voice location prompt handles it naturally
+        // Keep IP-geo city
       },
       { timeout: 5000 }
     );

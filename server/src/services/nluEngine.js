@@ -92,7 +92,7 @@ const PHONETIC_EQUIPMENT_ALIASES = {
   sprayer: ['spray', 'spreyer', 'pump', 'स्प्रेयर', 'స్ప్రేయర్']
 };
 
-const CROP_PATTERN = /\b(paddy|rice|dhaan|wheat|gehun|cotton|kapas|sugarcane|ganna|maize|corn|chilli|mirchi|soybean|groundnut|turmeric|haldi|వరి|పత్తి)\b/i;
+const CROP_PATTERN = /\b(paddy|rice|dhaan|wheat|meat|gehun|cotton|kapas|sugarcane|ganna|maize|corn|chilli|mirchi|soybean|groundnut|turmeric|haldi|వరి|పత్తి)\b/i;
 
 const STOP_WORDS = new Set([
   'i', 'me', 'my', 'we', 'need', 'want', 'book', 'get', 'send', 'rent',
@@ -102,7 +102,8 @@ const STOP_WORDS = new Set([
   'tractor', 'harvester', 'cultivator', 'tiller', 'sprayer', 'drone', 'machine', 'please',
   'how', 'much', 'what', 'when', 'where', 'cost', 'rate', 'price', 'weather', 'cancel', 'booking',
   'subah', 'shaam', 'dopahar', 'udayam', 'sayantram', 'yes', 'no', 'ok', 'ki', 'ka', 'ke', 'ye',
-  'hp', 'hai', 'mein', 'me', 'lo', 'in', 'near', 'at', 'from', 'to', 'this', 'that'
+  'hp', 'hai', 'mein', 'me', 'lo', 'in', 'near', 'at', 'from', 'to', 'this', 'that',
+  'am', 'is', 'are', 'city', 'village', 'town', 'area', 'place', 'living', 'stay', 'live'
 ]);
 
 function tokenize(text) {
@@ -309,7 +310,9 @@ function extractDurationMinutes(text) {
 
 function extractCrop(text) {
   const match = text.match(CROP_PATTERN);
-  return match ? match[1].toLowerCase() : null;
+  if (!match) return null;
+  const raw = match[1].toLowerCase();
+  return raw === 'meat' ? 'wheat' : raw;
 }
 
 function capitalize(str) {
@@ -352,12 +355,12 @@ function analyzeTranscript(transcript, previousContext = null) {
   const loc = matchDynamicLocation(text, tokens, lower, locations);
   if (loc) base.location = loc;
 
-  // Single-word or two-word follow-up reply when location is missing (works for ANY city)
-  if (!base.location && previousContext && previousContext.equipment_type && !eq && !base.timeframe) {
-    if (tokens.length >= 1 && tokens.length <= 2) {
-      const candidate = tokens[tokens.length - 1];
-      if (candidate.length >= 3 && !STOP_WORDS.has(candidate)) {
-        base.location = capitalize(candidate);
+  // Follow-up city reply when location was missing (handles "Pothen", "I am in Pothen", "My city is Pothen")
+  if (!base.location && previousContext && previousContext.equipment_type && !previousContext.location && !eq && !base.timeframe) {
+    if (tokens.length >= 1 && tokens.length <= 5) {
+      const nonStop = tokens.filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
+      if (nonStop.length > 0) {
+        base.location = capitalize(nonStop[nonStop.length - 1]);
       }
     }
   }
