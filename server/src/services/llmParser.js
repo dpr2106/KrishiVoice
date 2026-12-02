@@ -156,8 +156,8 @@ intent, equipment_type, specification, location, acres, crop, duration_minutes, 
       const localFallback = analyzeTranscript(transcript, previousContext);
 
       const mins =
-        parsed.duration_minutes ||
         localFallback.duration_minutes ||
+        parsed.duration_minutes ||
         previousContext?.duration_minutes ||
         null;
       const hrs =
@@ -213,8 +213,8 @@ intent, equipment_type, specification, location, acres, crop, duration_minutes, 
       const parsed = JSON.parse(rawText);
       const localFallback = analyzeTranscript(transcript, previousContext);
       const mins =
-        parsed.duration_minutes ||
         localFallback.duration_minutes ||
+        parsed.duration_minutes ||
         previousContext?.duration_minutes ||
         null;
       const hrs =

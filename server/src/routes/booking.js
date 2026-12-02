@@ -406,6 +406,8 @@ router.post('/booking', async (req, res) => {
           ? `नमस्ते जी, ${analysis.location} में ${cheapest.owner_name} का ${cheapest.equipment_type} ₹${cheapest.hourly_rate} प्रति घंटे में उपलब्ध है। बताइए आपको यह कब और कितने मिनट या घंटे के लिए चाहिए?`
           : promptLang === 'te'
           ? `నమస్తే అండి, ${analysis.location} లో ${cheapest.owner_name} గారి ${cheapest.equipment_type} గంటకు ₹${cheapest.hourly_rate} కి ఉంది. మీకు ఇది ఎప్పుడు మరియు ఎన్ని నిమిషాలు లేదా గంటలు కావాలి?`
+          : promptLang === 'ta'
+          ? `வணக்கம், ${analysis.location} நகரத்தில் ${cheapest.owner_name} அவர்களின் ${cheapest.equipment_type} மணிக்கு ₹${cheapest.hourly_rate} கட்டணத்தில் உள்ளது. இது உங்களுக்கு எப்போது மற்றும் எத்தனை மணி நேரம் தேவை?`
           : `I found ${cheapest.equipment_model} from ${cheapest.owner_name} at ₹${cheapest.hourly_rate} per hour for ${areaLabel}. When do you need it, and for how many minutes or hours?`;
 
       return res.status(200).json({
