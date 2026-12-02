@@ -3,7 +3,8 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 const LANG_CODES = {
   en: 'en-IN',
   hi: 'hi-IN',
-  te: 'te-IN'
+  te: 'te-IN',
+  ta: 'ta-IN'
 };
 
 export function useSpeech(language = 'en', { onAutoSilence } = {}) {
@@ -61,7 +62,7 @@ export function useSpeech(language = 'en', { onAutoSilence } = {}) {
       finalTranscriptRef.current = combined;
       setLiveTranscript(combined);
 
-      // Only auto-submit via silence when real words were recognized (never on noise)
+      // Only auto-submit via silence when real words were recognized
       if (combined.length > 2) {
         clearTimers();
         silenceTimerRef.current = setTimeout(() => {

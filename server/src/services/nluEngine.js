@@ -85,9 +85,9 @@ const TIMEFRAME_PATTERNS = [
 ];
 
 const PHONETIC_EQUIPMENT_ALIASES = {
-  tractor: ['traktor', 'tracter', 'trackter', 'trector', 'traktar', 'ट्रैक्टर', 'ట్రాక్టర్'],
-  harvester: ['harwester', 'harvastar', 'combine', 'kambain', 'katai', 'हार्वेस्टर', 'కంబైన్', 'హార్వెస్టర్'],
-  cultivator: ['culti', 'cilti', 'cultivater', 'caltivator', 'kaltiwater', 'plough', 'plow', 'hal', 'कल्टीवेटर', 'కల్టివేటర్'],
+  tractor: ['traktor', 'tracter', 'trackter', 'trector', 'traktar', 'ट्रैक्टर', 'ట్రాక్టర్', 'டிராக்டர்'],
+  harvester: ['harwester', 'harvastar', 'combine', 'kambain', 'katai', 'हार्वेस्टर', 'కంబైన్', 'హార్వెస్టర్', 'அறுவடை'],
+  cultivator: ['culti', 'cilti', 'cultivater', 'caltivator', 'kaltiwater', 'plough', 'plow', 'hal', 'कल्टीवेटर', 'కల్టివేటర్', 'உழவு'],
   tiller: ['tillur', 'tilar', 'rotavator', 'रोटावेटर', 'టిల్లర్'],
   sprayer: ['spray', 'spreyer', 'pump', 'स्प्रेयर', 'స్ప్రేయర్']
 };
@@ -290,17 +290,28 @@ function extractAcres(text) {
   return null;
 }
 
+const NUMBER_WORDS = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12,
+  ek: 1, do: 2, teen: 3, char: 4, paanch: 5, chhe: 6, saat: 7, aath: 8,
+  oka: 1, rendu: 2, moodu: 3, naalugu: 4, aidu: 5, aaru: 6, edu: 7, enimidi: 8,
+  onru: 1, irandu: 2, moondru: 3, naangu: 4, aindhu: 5, aru: 6
+};
+
 function extractDurationHours(text) {
-  const match = text.match(/\b(\d+(?:\.\d+)?)\s*(?:-|\s)?(?:hour|hours|hr|hrs|ghanta|ghante|घंटे|గంటలు)\b/i);
-  if (match && match[1]) {
-    const val = parseFloat(match[1]);
+  const numMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(?:-|\s)?(?:hour|hours|hr|hrs|ghanta|ghante|gantalu|mani|mani\s*neram|घंटे|గంటలు|மணி)\b/i);
+  if (numMatch && numMatch[1]) {
+    const val = parseFloat(numMatch[1]);
     if (!Number.isNaN(val) && val > 0 && val <= 48) return val;
+  }
+  const wordMatch = text.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|char|paanch|chhe|saat|aath|oka|rendu|moodu|naalugu|aidu|aaru|onru|irandu|moondru|naangu|aindhu|aru)\s+(?:hour|hours|hr|hrs|ghanta|ghante|gantalu|mani|mani\s*neram|घंटे|గంటలు|மணி)\b/i);
+  if (wordMatch && wordMatch[1]) {
+    return NUMBER_WORDS[wordMatch[1].toLowerCase()] || null;
   }
   return null;
 }
 
 function extractDurationMinutes(text) {
-  const match = text.match(/\b(\d+)\s*(?:-|\s)?(?:minute|minutes|min|mins|minit|मिनट|నిమిషాలు)\b/i);
+  const match = text.match(/\b(\d+)\s*(?:-|\s)?(?:minute|minutes|min|mins|minit|nimishalu|nimisham|मिनट|నిమిషాలు|நிமிடம்)\b/i);
   if (match && match[1]) {
     const val = parseInt(match[1], 10);
     if (!Number.isNaN(val) && val > 0 && val <= 1440) return val;

@@ -21,24 +21,28 @@ const FOLLOW_UP_PROMPTS = {
   equipment_type: {
     en: 'Sure, which machine do you need? For example, a tractor, harvester, or cultivator.',
     hi: 'हाँ भाई, बताइए कौन सी मशीन चाहिए? जैसे ट्रैक्टर, हार्वेस्टर, या कल्टीवेटर?',
-    te: 'మీకు ఏ యంత్రం కావాలో చెప్పండి? ట్రాక్టర్, హార్వెస్టర్ లేదా కల్టివేటర్?'
+    te: 'మీకు ఏ యంత్రం కావాలో చెప్పండి? ట్రాక్టర్, హార్వెస్టర్ లేదా కల్టివేటర్?',
+    ta: 'வணக்கம், உங்களுக்கு எந்த இயந்திரம் தேவை? டிராக்டர், அறுவடை இயந்திரம் அல்லது உழவு இயந்திரம்?'
   },
   location: {
     en: 'Sure, I am booking that for you. Which city or village do you need it in?',
     hi: 'हाँ भाई, मैं बुक कर रहा हूँ — बस अपने शहर या गाँव का नाम बता दीजिए?',
-    te: 'అలాగే బుక్ చేస్తున్నాను, మీ నగరం లేదా గ్రామం పేరు చెప్పండి?'
+    te: 'అలాగే బుక్ చేస్తున్నాను, మీ నగరం లేదా గ్రామం పేరు చెప్పండి?',
+    ta: 'சரி, உங்கள் ஊர் அல்லது கிராமத்தின் பெயரைச் சொல்லுங்கள்?'
   },
   timeframe: {
     en: 'Got it. When do you need it — today, tomorrow morning, or another time?',
     hi: 'ठीक है भाई, आपको यह कब चाहिए — आज, कल सुबह या किसी और समय?',
-    te: 'సరే, మీకు ఇది ఎప్పుడు కావాలి — ఈ రోజు లేదా రేపు ఉదయం?'
+    te: 'సరే, మీకు ఇది ఎప్పుడు కావాలి — ఈ రోజు లేదా రేపు ఉదయం?',
+    ta: 'சரி, இது உங்களுக்கு எப்போது மற்றும் எத்தனை மணி நேரம் தேவை?'
   }
 };
 
 const UNKNOWN_PROMPTS = {
   en: 'I did not catch that clearly. Tell me what machine you need and your city — for example, tractor tomorrow morning in Pune.',
   hi: 'माफ़ कीजिए भाई, ठीक से समझ नहीं आया। बस बोलिए जैसे: "मुझे 2 एकड़ के लिए पुणे में कल सुबह ट्रैक्टर चाहिए"।',
-  te: 'క్షమించండి, సరిగ్గా అర్థం కాలేదు. "రేపు ఉదయం హైదరాబాద్ లో ట్రాక్టర్ కావాలి" అని చెప్పండి.'
+  te: 'క్షమించండి, సరిగ్గా అర్థం కాలేదు. "రేపు ఉదయం హైదరాబాద్ లో ట్రాక్టర్ కావాలి" అని చెప్పండి.',
+  ta: 'மன்னிக்கவும், சரியாகப் புரியவில்லை. "நாளை காலை சென்னையில் டிராக்டர் வேண்டும்" என்று சொல்லுங்கள்.'
 };
 
 function buildConfirmedTts(record, language, estimatedCost, acres) {
@@ -47,16 +51,21 @@ function buildConfirmedTts(record, language, estimatedCost, acres) {
   const durationEn = mins ? ` for ${mins} minutes` : '';
   const durationHi = mins ? ` ${mins} मिनट के लिए` : '';
   const durationTe = mins ? ` ${mins} నిమిషాల కోసం` : '';
+  const durationTa = mins ? ` ${mins} நிமிடங்களுக்கு` : '';
 
   const costTextEn = estimatedCost ? ` Estimated cost is ${estimatedCost} rupees.` : '';
   const costTextHi = estimatedCost ? ` अनुमानित खर्च ${estimatedCost} रुपये होगा।` : '';
   const costTextTe = estimatedCost ? ` అంచనా ఖర్చు ${estimatedCost} రూపాయలు.` : '';
+  const costTextTa = estimatedCost ? ` மதிப்பிடப்பட்ட கட்டணம் ${estimatedCost} ரூபாய்.` : '';
 
   if (language === 'hi') {
     return `नमस्ते जी, आपका ${record.equipment_type}${spec} ${record.location} में ${record.timeframe}${durationHi} के लिए बुक हो गया है! रिक्वेस्ट ${record.owner_name} को भेज दी गई है।${costTextHi} वे जल्द ही आपसे संपर्क करेंगे।`;
   }
   if (language === 'te') {
     return `నమస్తే అండి, మీ ${record.equipment_type}${spec} ${record.location} లో ${record.timeframe}${durationTe} కోసం బుక్ చేయబడింది! అభ్యర్థన ${record.owner_name} గారికి పంపబడింది.${costTextTe} వారు త్వరలో మీకు కాల్ చేస్తారు.`;
+  }
+  if (language === 'ta') {
+    return `வணக்கம், உங்கள் ${record.equipment_type}${spec} ${record.location} நகரத்தில் ${record.timeframe}${durationTa} முன்பதிவு செய்யப்பட்டது! ${record.owner_name} விரைவில் உங்களை அழைப்பார்.${costTextTa}`;
   }
   return `Confirmed! Your ${record.equipment_type}${spec} is booked for ${record.timeframe}${durationEn} in ${record.location} with ${record.owner_name}.${costTextEn} They will call you shortly.`;
 }
@@ -168,7 +177,7 @@ router.post('/booking', async (req, res) => {
       language,
       autoLocation
     });
-    const promptLang = ['hi', 'te'].includes(language) ? language : 'en';
+    const promptLang = ['hi', 'te', 'ta'].includes(language) ? language : 'en';
 
     // 1. Weather query
     if (analysis.intent === 'check_weather') {

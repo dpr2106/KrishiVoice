@@ -63,6 +63,17 @@ const UI_COPY = {
       'Harvester today evening in Indore',
       'I need a cultivator next monday in Lucknow'
     ]
+  },
+  ta: {
+    promptIdle: 'அழுத்திப் பேசவும்',
+    subtitleIdle: 'Tap mic & speak in Tamil or English',
+    listening: 'கேட்கிறது... இப்போது பேசுங்கள்',
+    processing: 'அருகிலுள்ள உரிமையாளரை தேடுகிறோம்...',
+    examples: [
+      'Enakku 6 mani neram tractor venum',
+      'Nalai kalai 2 acre paddy cultivator venum',
+      'Harvester today evening in Chennai'
+    ]
   }
 };
 
@@ -123,7 +134,7 @@ export default function App() {
           setAutoLocation(data.city);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // 2. Precise browser GPS + Nominatim reverse geocode
     if (!navigator.geolocation) return;
@@ -381,17 +392,17 @@ export default function App() {
               {[
                 { code: 'en', label: 'EN' },
                 { code: 'hi', label: 'हिं' },
-                { code: 'te', label: 'తె' }
+                { code: 'te', label: 'తె' },
+                { code: 'ta', label: 'த' }
               ].map((lang) => (
                 <button
                   key={lang.code}
                   type="button"
                   onClick={() => setLanguage(lang.code)}
-                  className={`px-2 py-1 rounded-lg transition ${
-                    language === lang.code
+                  className={`px-2 py-1 rounded-lg transition ${language === lang.code
                       ? 'bg-white text-[#1B5E20] shadow-xs'
                       : 'text-white hover:bg-white/10'
-                  }`}
+                    }`}
                 >
                   {lang.label}
                 </button>
@@ -647,11 +658,10 @@ export default function App() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold transition ${
-                  active
+                className={`flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold transition ${active
                     ? 'text-[#1B5E20] bg-green-50/70 border-t-2 border-[#1B5E20]'
                     : 'text-gray-500 hover:text-gray-800'
-                }`}
+                  }`}
               >
                 <Icon className={`w-5 h-5 mb-0.5 ${active ? 'stroke-[2.4]' : ''}`} />
                 {tab.label}
