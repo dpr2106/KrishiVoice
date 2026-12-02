@@ -1,18 +1,26 @@
 const { analyzeTranscript } = require('./nluEngine');
 const db = require('../db/database');
 
-function getLiveInventorySummary() {
-  return db
+function getLiveContextForAi() {
+  const providers = db
     .prepare(
-      `SELECT owner_name, equipment_type, equipment_model, horsepower, hourly_rate, location_zone
+      `SELECT id, owner_name, equipment_type, equipment_model, horsepower, hourly_rate, location_zone, phone_number
        FROM providers WHERE is_available = 1 ORDER BY hourly_rate ASC`
     )
     .all();
+  const recentBookings = db
+    .prepare(
+      `SELECT b.id, b.requested_equipment, b.timeframe, b.location, b.status, b.eta_minutes, p.owner_name
+       FROM bookings b LEFT JOIN providers p ON b.matched_provider_id = p.id
+       ORDER BY b.id DESC LIMIT 5`
+    )
+    .all();
+  return { providers, recentBookings };
 }
 
 /**
  * Transcribe captured microphone audio using Groq Whisper (whisper-large-v3-turbo).
- * Auto-detects English, Hindi, Telugu, Tamil, and rural code-switched speech.
+ * Auto-detects English, Hindi, Telugu, Tamil, and code-switched rural speech.
  */
 async function transcribeAudioWithGroq(audioPayload) {
   const groqKey = process.env.GROQ_API_KEY;
@@ -64,68 +72,77 @@ async function transcribeAudioWithGroq(audioPayload) {
 }
 
 /**
- * Primary AI Brain:
- * Understands English, Hindi, Telugu, and Tamil speech (including follow-ups like "6 hours"),
- * checks live sellers & prices, and generates warm, tailored spoken replies.
+ * Full Conversational AI Brain:
+ * Responds naturally to EVERY word the farmer says — whether booking equipment,
+ * asking follow-up questions about fuel/drivers/crops, bargaining/checking rates,
+ * greeting, or speaking English/Hindi/Telugu/Tamil — using real conversation history.
  */
 async function extractBookingIntent(
   transcript,
   previousContext = null,
-  { language = 'en', autoLocation = null } = {}
+  { language = 'en', autoLocation = null, history = [] } = {}
 ) {
   const groqKey = process.env.GROQ_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
-  const inventory = getLiveInventorySummary();
+  const { providers, recentBookings } = getLiveContextForAi();
 
-  const langLabel =
+  const langHint =
     language === 'hi'
-      ? 'Hindi (Devanagari, warm & respectful)'
+      ? 'Hindi'
       : language === 'te'
-      ? 'Telugu (warm & respectful)'
+      ? 'Telugu'
       : language === 'ta'
-      ? 'Tamil (warm & respectful)'
-      : 'Simple warm Indian English';
+      ? 'Tamil'
+      : 'the exact same language the farmer just spoke (English, Hindi, Telugu, or Tamil)';
 
-  const buildSystemPrompt = () => `You are KrishiVoice, speaking warmly and respectfully to an Indian farmer.
-Keep sentences short, natural, and clear — no technical jargon!
-Understand English, Hindi, Hinglish, Telugu, and Tamil speech seamlessly (including native scripts or transliteration).
+  const buildSystemPrompt = () => `You are KrishiVoice, a real, warm, intelligent voice assistant for Indian farmers.
+You MUST respond directly and naturally to EVERY word the farmer says — never give generic canned refusals.
 
 Live available machinery in database (sorted cheapest first):
-${JSON.stringify(inventory)}
+${JSON.stringify(providers)}
 
-Auto-detected farmer GPS city (use automatically if farmer did not mention another city): ${autoLocation || 'null'}
-Previous conversation context so far: ${JSON.stringify(previousContext || {})}
-Preferred spoken language: ${langLabel}
+Recent bookings in database:
+${JSON.stringify(recentBookings)}
 
-Classify intent into one of:
-- "book_equipment": whenever the farmer says they want, need, or are asking for a machine, OR is replying with duration/hours/minutes/location/timing to a follow-up question (e.g., "6 hours", "for 6 hours", "tomorrow", "Chennai")
-- "browse_equipment": ONLY when farmer explicitly asks to list/show all available machines without wanting to book one
-- "check_bookings": farmer asks about their existing booking or owner ETA
-- "check_price": farmer asks about rental rates
+Auto-detected farmer city (use automatically if farmer didn't name another city): ${autoLocation || 'null'}
+Extracted booking state so far: ${JSON.stringify(previousContext || {})}
+Reply language preference: ${langHint} (if the farmer clearly speaks Tamil/Telugu/Hindi/English, match their language naturally!).
+
+Determine the intent:
+- "book_equipment": farmer wants to rent/book a machine, OR is answering/updating a booking detail (hours, minutes, location, crop, acres, timing, attachments)
+- "browse_equipment": farmer asks to list/see available machines
+- "check_bookings": farmer asks about their existing booking or ETA
+- "check_price": farmer asks about prices/rates for equipment
 - "check_weather": farmer asks about weather/rain/ploughing conditions
 - "cancel_booking": farmer wants to cancel a booking
-- "unknown": completely unintelligible gibberish
+- "general_chat": farmer is greeting, asking a general question (e.g., "does it include driver/fuel?", "what can you do?", "tell me about paddy cultivation", "why is it ₹620?", casual talk), or anything conversational!
 
-Extract & merge with previous context:
-- equipment_type: string or null ("culti"/"cilti" -> "cultivator", "traktor"/"ట్రాక్టర్"/"டிராக்டர்" -> "tractor", "harwester" -> "harvester")
-- specification: string or null — any implement, attachment, HP, or job detail mentioned
-- location: capitalized city/village name or null. CRITICAL: If previousContext.location is null and the farmer replied with a city/town/village name, ALWAYS extract it as location. Also use autoLocation if available and none spoken.
+Extract & merge with "Extracted booking state so far":
+- equipment_type: string or null (normalize typos/slang like "culti"/"cilti" -> "cultivator")
+- specification: string or null (attachments, HP, driver/fuel needs, job details)
+- location: capitalized city/village name or null (use autoLocation if farmer didn't name another)
 - acres: number or null
-- crop: string or null (normalize STT mishearings like "meat" in "2 acres meat" -> "wheat")
-- duration_minutes: integer or null (convert hours to minutes: "6 hours" / "6 ghante" / "6 gantalu" / "6 mani neram" -> 360; "45 minutes" -> 45)
+- crop: string or null (normalize STT typos like "meat" -> "wheat")
+- duration_minutes: integer or null (convert hours to minutes: e.g. "6 hours" / "6 ghante" / "6 mani neram" / "6 gantalu" -> 360)
 - duration_hours: number or null (duration_minutes / 60)
-- timeframe: string or null (only extract if farmer stated when: "today", "now", "tomorrow morning", "evening", etc.)
-- ai_reply: First merge "Previous conversation context" with the new transcript. Write the EXACT natural 1-2 sentence spoken response in ${langLabel}:
-  * ONLY if equipment_type is STILL null after merging with previousContext: warmly ask which machine they need.
-  * ONLY if location is STILL null (and no autoLocation): warmly ask which city or village they are in.
-  * If equipment_type and location are known, and timeframe is still null (and farmer has NOT just given duration in a follow-up): mention the cheapest matching seller + ₹/hr rate and ask how many hours/minutes and when they want it.
-  * If equipment_type + location + timeframe are ALL known after merging (or duration was just given in follow-up): leave ai_reply as null.
+- timeframe: string or null (only if stated OR if replying with duration/specs in an active booking follow-up -> infer "today")
+- ai_reply: REQUIRED. Write a warm, direct, conversational 1–3 sentence spoken reply responding specifically to what the farmer just said!
+  * If intent is "general_chat": directly answer their exact question using real farming knowledge + live DB prices/owners, and warmly invite them to book whenever ready.
+  * If intent is "book_equipment" and missing equipment/location/timeframe: acknowledge their exact words, share the cheapest matching seller & ₹/hr rate from the DB above (and area cost estimate if acres given), and ask ONLY what's missing naturally.
+  * If intent is "book_equipment" and ready to book (equipment + location + timeframe all present): write a warm confirmation mentioning the exact machine, owner name, duration/cost, and that the owner has been notified.
 
 Return ONLY strict JSON with keys:
 intent, equipment_type, specification, location, acres, crop, duration_minutes, duration_hours, timeframe, ai_reply.`;
 
   if (groqKey && groqKey.trim()) {
     try {
+      const safeHistory = Array.isArray(history)
+        ? history
+            .slice(-6)
+            .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && m.content)
+            .map((m) => ({ role: m.role, content: String(m.content) }))
+        : [];
+
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -134,10 +151,11 @@ intent, equipment_type, specification, location, acres, crop, duration_minutes, 
         },
         body: JSON.stringify({
           model: 'openai/gpt-oss-20b',
-          temperature: 0.15,
+          temperature: 0.3,
           messages: [
             { role: 'system', content: buildSystemPrompt() },
-            { role: 'user', content: `Farmer said: "${transcript}". Reply ONLY with raw valid json.` }
+            ...safeHistory,
+            { role: 'user', content: `Farmer just said: "${transcript}". Reply ONLY with raw valid json.` }
           ]
         })
       });
@@ -165,11 +183,10 @@ intent, equipment_type, specification, location, acres, crop, duration_minutes, 
         (mins ? Number((mins / 60).toFixed(2)) : previousContext?.duration_hours || null);
       const finalLocation =
         parsed.location || previousContext?.location || localFallback.location || autoLocation || null;
-      const staleCityReply = !parsed.location && finalLocation;
 
       return {
         provider: 'groq_ai',
-        intent: previousContext ? 'book_equipment' : parsed.intent || 'book_equipment',
+        intent: parsed.intent || (previousContext ? 'book_equipment' : 'general_chat'),
         confidence: 0.96,
         equipment_type:
           parsed.equipment_type || previousContext?.equipment_type || localFallback.equipment_type || null,
@@ -181,7 +198,7 @@ intent, equipment_type, specification, location, acres, crop, duration_minutes, 
         crop: parsed.crop || previousContext?.crop || localFallback.crop || null,
         duration_minutes: mins,
         duration_hours: hrs,
-        conversational_reply: staleCityReply ? null : parsed.ai_reply || null
+        conversational_reply: parsed.ai_reply || null
       };
     } catch (err) {
       console.warn('Groq fallback:', err.message);
@@ -196,9 +213,9 @@ intent, equipment_type, specification, location, acres, crop, duration_minutes, 
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: `${buildSystemPrompt()}\n\nFarmer said: "${transcript}"` }] }],
+            contents: [{ parts: [{ text: `${buildSystemPrompt()}\n\nFarmer just said: "${transcript}"` }] }],
             generationConfig: {
-              temperature: 0.2,
+              temperature: 0.3,
               responseMimeType: 'application/json'
             }
           })
@@ -223,7 +240,7 @@ intent, equipment_type, specification, location, acres, crop, duration_minutes, 
 
       return {
         provider: 'gemini_flash',
-        intent: previousContext ? 'book_equipment' : parsed.intent || 'book_equipment',
+        intent: parsed.intent || (previousContext ? 'book_equipment' : 'general_chat'),
         confidence: 0.95,
         equipment_type: parsed.equipment_type || previousContext?.equipment_type || null,
         specification: parsed.specification || previousContext?.specification || null,

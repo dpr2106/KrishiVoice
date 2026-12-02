@@ -5,12 +5,13 @@ export async function submitVoiceBooking({
   audioPayload = null,
   context = null,
   language = 'en',
-  autoLocation = null
+  autoLocation = null,
+  history = []
 }) {
   const response = await fetch(`${API_BASE}/booking`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ transcript, audioPayload, context, language, autoLocation })
+    body: JSON.stringify({ transcript, audioPayload, context, language, autoLocation, history })
   });
 
   const data = await response.json();

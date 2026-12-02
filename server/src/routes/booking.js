@@ -160,7 +160,14 @@ router.post('/wispr-flow', async (req, res) => {
  */
 router.post('/booking', async (req, res) => {
   try {
-    const { transcript, audioPayload, context, language = 'en', autoLocation = null } = req.body || {};
+    const {
+      transcript,
+      audioPayload,
+      context,
+      language = 'en',
+      autoLocation = null,
+      history = []
+    } = req.body || {};
 
     if ((!transcript || typeof transcript !== 'string' || !transcript.trim()) && !audioPayload) {
       return res.status(400).json({
@@ -175,7 +182,8 @@ router.post('/booking', async (req, res) => {
       transcript,
       context,
       language,
-      autoLocation
+      autoLocation,
+      history
     });
     const promptLang = ['hi', 'te', 'ta'].includes(language) ? language : 'en';
 
@@ -297,6 +305,18 @@ router.post('/booking', async (req, res) => {
         engine: analysis.provider,
         transcript: analysis.raw_transcript,
         tts_message: tts
+      });
+    }
+
+    // 3d. General Conversational AI Reply (responds to EVERY word dynamically!)
+    if (analysis.intent === 'general_chat' && analysis.conversational_reply) {
+      return res.status(200).json({
+        status: 'info',
+        intent: 'general_chat',
+        engine: analysis.provider,
+        transcript: analysis.raw_transcript,
+        extracted: context || null,
+        tts_message: analysis.conversational_reply
       });
     }
 
@@ -454,7 +474,9 @@ router.post('/booking', async (req, res) => {
       provider_id: provider.id
     });
 
-    const ttsMessage = buildConfirmedTts(record, language, estimatedCost, analysis.acres);
+    const ttsMessage =
+      analysis.conversational_reply ||
+      buildConfirmedTts(record, language, estimatedCost, analysis.acres);
 
     return res.status(200).json({
       status: 'confirmed',

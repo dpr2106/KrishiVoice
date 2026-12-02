@@ -13,7 +13,8 @@ async function processWithWisprFlow({
   transcript = '',
   context = null,
   language = 'en',
-  autoLocation = null
+  autoLocation = null,
+  history = []
 }) {
   const wisprApiKey = process.env.WISPR_FLOW_API_KEY;
   const wisprEndpoint = process.env.WISPR_FLOW_ENDPOINT || 'https://api.wisprflow.ai/v1/speech-to-intent';
@@ -72,7 +73,8 @@ async function processWithWisprFlow({
 
   const parsed = await extractBookingIntent(resolvedTranscript, context, {
     language,
-    autoLocation
+    autoLocation,
+    history
   });
 
   return {

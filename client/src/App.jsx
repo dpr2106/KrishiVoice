@@ -90,6 +90,7 @@ export default function App() {
   const [heardTranscript, setHeardTranscript] = useState('');
   const [dealAnalysis, setDealAnalysis] = useState(null);
   const [partialContext, setPartialContext] = useState(null);
+  const [chatHistory, setChatHistory] = useState([]);
   const [manualText, setManualText] = useState('');
   const [showDemoDrawer, setShowDemoDrawer] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -241,8 +242,20 @@ export default function App() {
           audioPayload,
           context: partialContext,
           language,
-          autoLocation
+          autoLocation,
+          history: chatHistory
         });
+
+        const userUtterance = res.transcript || cleaned;
+        if (userUtterance || res.tts_message) {
+          setChatHistory((prev) =>
+            [
+              ...prev,
+              ...(userUtterance ? [{ role: 'user', content: userUtterance }] : []),
+              ...(res.tts_message ? [{ role: 'assistant', content: res.tts_message }] : [])
+            ].slice(-8)
+          );
+        }
 
         if (res.status === 'confirmed') {
           setConfirmedData({
@@ -252,14 +265,18 @@ export default function App() {
           setInfoMessage('');
           setDealAnalysis(null);
           setPartialContext(null);
+          setChatHistory([]);
           setRecoveryMessage('');
           setUiState('CONFIRMED');
           speak(res.tts_message);
           loadBookings();
         } else if (res.status === 'info') {
           setInfoMessage(res.tts_message);
-          setDealAnalysis(null);
-          setPartialContext(null);
+          setHeardTranscript(res.transcript || '');
+          if (res.intent !== 'general_chat') {
+            setDealAnalysis(null);
+            setPartialContext(null);
+          }
           setRecoveryMessage('');
           setUiState('INFO');
           speak(res.tts_message);
@@ -299,7 +316,7 @@ export default function App() {
         speak(msg);
       }
     },
-    [language, partialContext, speak, loadBookings, autoLocation, isSupported, startListening]
+    [language, partialContext, chatHistory, speak, loadBookings, autoLocation, isSupported, startListening]
   );
 
   const handleStartListening = async () => {
@@ -338,6 +355,7 @@ export default function App() {
     setInfoMessage('');
     setRecoveryMessage('');
     setPartialContext(null);
+    setChatHistory([]);
   }, []);
 
   // Dedicated Partner Portal View
@@ -478,7 +496,14 @@ export default function App() {
               {uiState === 'INFO' && (
                 <div className="bg-green-50 border border-green-300 rounded-2xl p-3.5 text-left w-full flex items-start gap-2.5 shadow-sm">
                   <Sparkles className="w-5 h-5 text-[#1B5E20] shrink-0 mt-0.5" />
-                  <p className="text-sm font-semibold text-[#1B5E20] flex-1">{infoMessage}</p>
+                  <div className="flex-1">
+                    {heardTranscript && (
+                      <p className="text-[11px] text-green-700 italic mb-1">
+                        Heard: “{heardTranscript}”
+                      </p>
+                    )}
+                    <p className="text-sm font-semibold text-[#1B5E20]">{infoMessage}</p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => speak(infoMessage)}
