@@ -93,7 +93,7 @@ async function extractBookingIntent(
       ? 'Telugu'
       : language === 'ta'
       ? 'Tamil'
-      : 'the exact same language the farmer just spoke (English, Hindi, Telugu, or Tamil)';
+      : 'Match the exact language of the farmer message (reply in English if they spoke English, Hindi if Hindi, Telugu if Telugu, Tamil if Tamil).';
 
   const buildSystemPrompt = () => `You are KrishiVoice, a real, warm, intelligent voice assistant for Indian farmers.
 You MUST respond directly and naturally to EVERY word the farmer says — never give generic canned refusals.
