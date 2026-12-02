@@ -418,8 +418,8 @@ export default function App() {
                   type="button"
                   onClick={() => setLanguage(lang.code)}
                   className={`px-2 py-1 rounded-lg transition ${language === lang.code
-                      ? 'bg-white text-[#1B5E20] shadow-xs'
-                      : 'text-white hover:bg-white/10'
+                    ? 'bg-white text-[#1B5E20] shadow-xs'
+                    : 'text-white hover:bg-white/10'
                     }`}
                 >
                   {lang.label}
@@ -684,8 +684,8 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold transition ${active
-                    ? 'text-[#1B5E20] bg-green-50/70 border-t-2 border-[#1B5E20]'
-                    : 'text-gray-500 hover:text-gray-800'
+                  ? 'text-[#1B5E20] bg-green-50/70 border-t-2 border-[#1B5E20]'
+                  : 'text-gray-500 hover:text-gray-800'
                   }`}
               >
                 <Icon className={`w-5 h-5 mb-0.5 ${active ? 'stroke-[2.4]' : ''}`} />

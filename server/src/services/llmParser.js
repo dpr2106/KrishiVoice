@@ -73,9 +73,7 @@ async function transcribeAudioWithGroq(audioPayload) {
 
 /**
  * Full Conversational AI Brain:
- * Responds naturally to EVERY word the farmer says — whether booking equipment,
- * asking follow-up questions about fuel/drivers/crops, bargaining/checking rates,
- * greeting, or speaking English/Hindi/Telugu/Tamil — using real conversation history.
+ * Responds naturally to EVERY word the farmer says using real conversation history.
  */
 async function extractBookingIntent(
   transcript,
@@ -106,7 +104,7 @@ ${JSON.stringify(recentBookings)}
 
 Auto-detected farmer city (use automatically if farmer didn't name another city): ${autoLocation || 'null'}
 Extracted booking state so far: ${JSON.stringify(previousContext || {})}
-Reply language preference: ${langHint} (if the farmer clearly speaks Tamil/Telugu/Hindi/English, match their language naturally!).
+Reply language preference: ${langHint}
 
 Determine the intent:
 - "book_equipment": farmer wants to rent/book a machine, OR is answering/updating a booking detail (hours, minutes, location, crop, acres, timing, attachments)
@@ -115,7 +113,7 @@ Determine the intent:
 - "check_price": farmer asks about prices/rates for equipment
 - "check_weather": farmer asks about weather/rain/ploughing conditions
 - "cancel_booking": farmer wants to cancel a booking
-- "general_chat": farmer is greeting, asking a general question (e.g., "does it include driver/fuel?", "what can you do?", "tell me about paddy cultivation", "why is it ₹620?", casual talk), or anything conversational!
+- "general_chat": farmer is greeting, asking a general question (e.g. driver/diesel, what can you do, farming advice, casual talk), or anything conversational!
 
 Extract & merge with "Extracted booking state so far":
 - equipment_type: string or null (normalize typos/slang like "culti"/"cilti" -> "cultivator")
@@ -126,10 +124,7 @@ Extract & merge with "Extracted booking state so far":
 - duration_minutes: integer or null (convert hours to minutes: e.g. "6 hours" / "6 ghante" / "6 mani neram" / "6 gantalu" -> 360)
 - duration_hours: number or null (duration_minutes / 60)
 - timeframe: string or null (only if stated OR if replying with duration/specs in an active booking follow-up -> infer "today")
-- ai_reply: REQUIRED. Write a warm, direct, conversational 1–3 sentence spoken reply responding specifically to what the farmer just said!
-  * If intent is "general_chat": directly answer their exact question using real farming knowledge + live DB prices/owners, and warmly invite them to book whenever ready.
-  * If intent is "book_equipment" and missing equipment/location/timeframe: acknowledge their exact words, share the cheapest matching seller & ₹/hr rate from the DB above (and area cost estimate if acres given), and ask ONLY what's missing naturally.
-  * If intent is "book_equipment" and ready to book (equipment + location + timeframe all present): write a warm confirmation mentioning the exact machine, owner name, duration/cost, and that the owner has been notified.
+- ai_reply: REQUIRED. Write a warm, direct, conversational 1-3 sentence spoken reply responding specifically to what the farmer just said!
 
 Return ONLY strict JSON with keys:
 intent, equipment_type, specification, location, acres, crop, duration_minutes, duration_hours, timeframe, ai_reply.`;

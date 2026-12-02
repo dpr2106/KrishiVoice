@@ -194,8 +194,8 @@ router.post('/booking', async (req, res) => {
         promptLang === 'hi'
           ? `अभी तापमान ${weather.temp_c} डिग्री है और मौसम ${weather.condition} है। ${weather.recommendation}`
           : promptLang === 'te'
-          ? `ప్రస్తుతం ఉష్ణోగ్రత ${weather.temp_c} డిగ్రీలు మరియు వాతావరణం ${weather.condition} గా ఉంది.`
-          : `Current weather is ${weather.temp_c} degrees Celsius and ${weather.condition}. ${weather.recommendation}`;
+            ? `ప్రస్తుతం ఉష్ణోగ్రత ${weather.temp_c} డిగ్రీలు మరియు వాతావరణం ${weather.condition} గా ఉంది.`
+            : `Current weather is ${weather.temp_c} degrees Celsius and ${weather.condition}. ${weather.recommendation}`;
 
       return res.status(200).json({
         status: 'info',
@@ -225,8 +225,8 @@ router.post('/booking', async (req, res) => {
         promptLang === 'hi'
           ? `${label} का किराया ₹${minRate} से ₹${maxRate} प्रति घंटे के बीच है।`
           : promptLang === 'te'
-          ? `${label} అద్దె గంటకు ₹${minRate} నుండి ₹${maxRate} వరకు ఉంది.`
-          : `${label} rentals start from ${minRate} rupees to ${maxRate} rupees per hour across nearby villages.`;
+            ? `${label} అద్దె గంటకు ₹${minRate} నుండి ₹${maxRate} వరకు ఉంది.`
+            : `${label} rentals start from ${minRate} rupees to ${maxRate} rupees per hour across nearby villages.`;
 
       return res.status(200).json({
         status: 'info',
@@ -275,8 +275,8 @@ router.post('/booking', async (req, res) => {
         providers.length === 0
           ? 'No machines are listed right now.'
           : promptLang === 'hi'
-          ? `नज़दीक में ${providers.length} मशीनें उपलब्ध हैं: ${summary}।`
-          : `Here are ${providers.length} available machines nearby: ${summary}.`;
+            ? `नज़दीक में ${providers.length} मशीनें उपलब्ध हैं: ${summary}।`
+            : `Here are ${providers.length} available machines nearby: ${summary}.`;
 
       return res.status(200).json({
         status: 'info',
@@ -295,8 +295,8 @@ router.post('/booking', async (req, res) => {
       const tts = !latest
         ? 'You do not have any bookings yet. Tap the mic to book a tractor.'
         : latest.status === 'accepted'
-        ? `Your ${latest.equipment_type} booking in ${latest.location} was accepted by ${latest.owner_name}. Arriving in ${latest.eta_minutes || 15} minutes.`
-        : `Your latest ${latest.equipment_type} booking in ${latest.location} is ${latest.status} with ${latest.owner_name}.`;
+          ? `Your ${latest.equipment_type} booking in ${latest.location} was accepted by ${latest.owner_name}. Arriving in ${latest.eta_minutes || 15} minutes.`
+          : `Your latest ${latest.equipment_type} booking in ${latest.location} is ${latest.status} with ${latest.owner_name}.`;
 
       return res.status(200).json({
         status: 'info',
@@ -427,10 +427,10 @@ router.post('/booking', async (req, res) => {
         promptLang === 'hi'
           ? `नमस्ते जी, ${analysis.location} में ${cheapest.owner_name} का ${cheapest.equipment_type} ₹${cheapest.hourly_rate} प्रति घंटे में उपलब्ध है। बताइए आपको यह कब और कितने मिनट या घंटे के लिए चाहिए?`
           : promptLang === 'te'
-          ? `నమస్తే అండి, ${analysis.location} లో ${cheapest.owner_name} గారి ${cheapest.equipment_type} గంటకు ₹${cheapest.hourly_rate} కి ఉంది. మీకు ఇది ఎప్పుడు మరియు ఎన్ని నిమిషాలు లేదా గంటలు కావాలి?`
-          : promptLang === 'ta'
-          ? `வணக்கம், ${analysis.location} நகரத்தில் ${cheapest.owner_name} அவர்களின் ${cheapest.equipment_type} மணிக்கு ₹${cheapest.hourly_rate} கட்டணத்தில் உள்ளது. இது உங்களுக்கு எப்போது மற்றும் எத்தனை மணி நேரம் தேவை?`
-          : `I found ${cheapest.equipment_model} from ${cheapest.owner_name} at ₹${cheapest.hourly_rate} per hour for ${areaLabel}. When do you need it, and for how many minutes or hours?`;
+            ? `నమస్తే అండి, ${analysis.location} లో ${cheapest.owner_name} గారి ${cheapest.equipment_type} గంటకు ₹${cheapest.hourly_rate} కి ఉంది. మీకు ఇది ఎప్పుడు మరియు ఎన్ని నిమిషాలు లేదా గంటలు కావాలి?`
+            : promptLang === 'ta'
+              ? `வணக்கம், ${analysis.location} நகரத்தில் ${cheapest.owner_name} அவர்களின் ${cheapest.equipment_type} மணிக்கு ₹${cheapest.hourly_rate} கட்டணத்தில் உள்ளது. இது உங்களுக்கு எப்போது மற்றும் எத்தனை மணி நேரம் தேவை?`
+              : `I found ${cheapest.equipment_model} from ${cheapest.owner_name} at ₹${cheapest.hourly_rate} per hour for ${areaLabel}. When do you need it, and for how many minutes or hours?`;
 
       return res.status(200).json({
         status: 'incomplete',

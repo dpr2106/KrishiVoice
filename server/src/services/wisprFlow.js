@@ -5,8 +5,8 @@ const { extractBookingIntent, transcribeAudioWithGroq } = require('./llmParser')
  *
  * Accepts captured audio payload (with base64 audio) and/or voice transcript.
  * When GROQ_API_KEY is set and audio is provided, uses Groq Whisper
- * (whisper-large-v3-turbo) for crystal-clear Hindi/Telugu/accent transcription,
- * then extracts structured intent + natural human reply via Llama 3.3.
+ * (whisper-large-v3-turbo) for crystal-clear English/Hindi/Telugu/Tamil transcription,
+ * then extracts structured intent + natural human reply.
  */
 async function processWithWisprFlow({
   audioPayload = null,
@@ -62,7 +62,6 @@ async function processWithWisprFlow({
     }
   }
 
-  // Use Groq Whisper when raw audio is captured (for heavy rural accents / non-Chrome browsers)
   let resolvedTranscript = (transcript || '').trim();
   if (audioPayload?.base64Data && process.env.GROQ_API_KEY) {
     const whisperText = await transcribeAudioWithGroq(audioPayload);
