@@ -476,10 +476,7 @@ router.post('/booking', async (req, res) => {
       provider_id: provider.id
     });
 
-    const ttsMessage = autoDefaultedTime
-      ? buildConfirmedTts(record, language, estimatedCost, analysis.acres)
-      : analysis.conversational_reply ||
-        buildConfirmedTts(record, language, estimatedCost, analysis.acres);
+    const ttsMessage = buildConfirmedTts(record, language, estimatedCost, analysis.acres);
 
     return res.status(200).json({
       status: 'confirmed',
