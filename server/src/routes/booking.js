@@ -406,12 +406,14 @@ router.post('/booking', async (req, res) => {
 
     // If farmer is replying to a follow-up and gave duration (hours/minutes) or specification,
     // default timeframe to "today" so they aren't stuck in a loop asking "when" again!
+    let autoDefaultedTime = false;
     if (
       !analysis.timeframe &&
       context &&
       (analysis.duration_minutes || analysis.duration_hours || analysis.specification)
     ) {
       analysis.timeframe = 'today';
+      autoDefaultedTime = true;
     }
 
     // If timeframe is not yet stated, let the AI speak its tailored follow-up (asking minutes/hours, spec, and timing)
@@ -474,9 +476,10 @@ router.post('/booking', async (req, res) => {
       provider_id: provider.id
     });
 
-    const ttsMessage =
-      analysis.conversational_reply ||
-      buildConfirmedTts(record, language, estimatedCost, analysis.acres);
+    const ttsMessage = autoDefaultedTime
+      ? buildConfirmedTts(record, language, estimatedCost, analysis.acres)
+      : analysis.conversational_reply ||
+        buildConfirmedTts(record, language, estimatedCost, analysis.acres);
 
     return res.status(200).json({
       status: 'confirmed',
